@@ -234,10 +234,9 @@ class ActivityDetector: ObservableObject {
             // 根据检测模式决定是否更新其他屏幕
             switch configuration.detectionMode {
             case .mouseMovement, .combined:
-                // 鼠标移动会影响所有屏幕
-                for id in screenMap.keys {
-                    screenActivityTimes[id] = timestamp
-                }
+                // 只更新当前鼠标所在的屏幕，实现真正的独立闲置计时
+                // 其他屏幕不受影响，继续累积闲置时间
+                break
             case .mousePosition, .keyboardActivity:
                 // 只更新当前鼠标所在的屏幕
                 break
