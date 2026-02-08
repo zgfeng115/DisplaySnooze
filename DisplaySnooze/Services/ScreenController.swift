@@ -141,6 +141,30 @@ class ScreenController: ObservableObject {
         screenStates.removeAll()
         let screens = NSScreen.screens
 
+        // 获取当前所有屏幕的 displayID
+        var currentDisplayIDs: Set<UInt32> = []
+        for (index, screen) in screens.enumerated() {
+            let (_, displayID) = getScreenInfo(screen: screen, index: index)
+            currentDisplayIDs.insert(displayID)
+        }
+
+        // 清理断开连接的屏幕的黑屏窗口
+        for (displayID, _) in blackoutWindows {
+            if !currentDisplayIDs.contains(displayID) {
+                removeBlackoutWindow(for: displayID)
+                Logger.shared.info("屏幕 \(displayID) 已断开，关闭其黑屏窗口")
+            }
+        }
+
+        // 清理亮度控制状态
+        for displayID in Array(usingBrightnessControl.keys) {
+            if !currentDisplayIDs.contains(displayID) {
+                usingBrightnessControl.removeValue(forKey: displayID)
+                originalBrightness.removeValue(forKey: displayID)
+                Logger.shared.debug("清理断开屏幕 \(displayID) 的亮度控制状态")
+            }
+        }
+
         for (index, screen) in screens.enumerated() {
             let screenId = "screen_\(index)"
             let (name, displayID) = getScreenInfo(screen: screen, index: index)
@@ -443,8 +467,12 @@ class ScreenController: ObservableObject {
             window.contentView?.wantsLayer = true
             window.contentView?.layer?.backgroundColor = NSColor.black.cgColor
 
+            // 确保窗口可以接受鼠标事件
+            window.acceptsMouseMovedEvents = true
+
             // 设置点击回调
             let capturedDisplayID = displayID
+            Logger.shared.info("设置黑屏窗口点击回调 displayID: \(capturedDisplayID)")
             window.onClick = { [weak self] in
                 Logger.shared.info("点击黑屏窗口，唤醒屏幕 \(capturedDisplayID)")
                 guard let self = self else { return }
@@ -456,6 +484,11 @@ class ScreenController: ObservableObject {
                     // 重置计时状态
                     self.screenStates[index].preIdleCompleted = false
                     self.screenStates[index].countdownStartTime = nil
+                } else {
+                    // 兜底：屏幕已断开连接，直接关闭黑屏窗口
+                    Logger.shared.info("屏幕 \(capturedDisplayID) 已不存在，直接关闭黑屏窗口")
+                    self.removeBlackoutWindow(for: capturedDisplayID)
+                    self.showCursor()
                 }
             }
 
@@ -615,14 +648,23 @@ class BlackoutWindow: NSWindow {
     var onClick: (() -> Void)?
 
     override func mouseDown(with event: NSEvent) {
+        Logger.shared.info("黑屏窗口 mouseDown: location(\(event.locationInWindow.x), \(event.locationInWindow.y))")
         super.mouseDown(with: event)
-        Logger.shared.info("黑屏窗口收到鼠标点击")
+        Logger.shared.info("黑屏窗口点击回调执行")
         onClick?()
     }
 
     override func keyDown(with event: NSEvent) {
+        Logger.shared.info("黑屏窗口 keyDown: \(event.keyCode)")
         super.keyDown(with: event)
-        Logger.shared.info("黑屏窗口收到键盘输入")
         onClick?()
+    }
+
+    override var canBecomeKey: Bool {
+        return true
+    }
+
+    override var canBecomeMain: Bool {
+        return true
     }
 }
