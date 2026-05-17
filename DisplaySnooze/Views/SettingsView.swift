@@ -142,15 +142,24 @@ struct ScreenSettingsRow: View {
                 Text("唤醒方式:")
                     .frame(width: 80, alignment: .leading)
 
-                Picker("", selection: .constant(0)) {
-                    Text("任意活动").tag(0)
-                    Text("鼠标移入").tag(1)
-                    Text("键盘唤醒").tag(2)
+                Picker("", selection: Binding(
+                    get: { viewModel.configuration.wakeMode },
+                    set: { newValue in
+                        viewModel.configuration.wakeMode = newValue
+                        viewModel.saveConfiguration()
+                    }
+                )) {
+                    ForEach(AppConfiguration.WakeMode.allCases, id: \.self) { mode in
+                        Text(mode.displayName).tag(mode)
+                    }
                 }
                 .pickerStyle(.radioGroup)
             }
 
-            Toggle("启用自动休眠", isOn: .constant(screen.isEnabled))
+            Toggle("启用自动休眠", isOn: Binding(
+                get: { screen.isEnabled },
+                set: { _ in viewModel.toggleScreenEnabled(screen.id) }
+            ))
         }
         .padding(.vertical, 8)
     }

@@ -124,6 +124,7 @@ class BrightnessController: ObservableObject {
             &brightness
         )
 
+        IOObjectRelease(service)
         return result == kIOReturnSuccess ? brightness : nil
     }
 
@@ -139,6 +140,8 @@ class BrightnessController: ObservableObject {
             kIODisplayBrightnessKey as CFString,
             brightness
         )
+
+        IOObjectRelease(service)
 
         if result != kIOReturnSuccess {
             Logger.shared.warning("设置显示器 \(displayID) 亮度失败: \(result)")
@@ -166,10 +169,7 @@ class BrightnessController: ObservableObject {
         var service: io_service_t = 0
         while case let nextService = IOIteratorNext(iterator), nextService != 0 {
             service = nextService
-
-            IOObjectRelease(service)
-
-            // 简化：直接尝试设置，不验证
+            IOObjectRelease(iterator)
             return service
         }
 

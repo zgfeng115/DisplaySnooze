@@ -120,8 +120,8 @@ class MediaDetector: ObservableObject {
                     let inWhitelist = whitelist.contains(where: { $0.bundleIdentifier == bundleId })
                     let enabled = whitelist.first(where: { $0.bundleIdentifier == bundleId })?.isEnabled ?? true
 
-                    // 如果不在白名单中，或者白名单中已启用，则保持唤醒
-                    if !inWhitelist || enabled {
+                    // 只有在白名单中且已启用的应用，才保持唤醒
+                    if inWhitelist && enabled {
                         return true
                     }
                 }
@@ -193,8 +193,8 @@ class MediaDetector: ObservableObject {
 
                         Logger.shared.info("检测全屏: \(appName) 白名单:\(inWhitelist) 启用:\(enabled)")
 
-                        // 如果不在白名单中，或者白名单中已启用，则保持唤醒
-                        if !inWhitelist || enabled {
+                        // 只有在白名单中且已启用的应用，才保持屏幕唤醒
+                        if inWhitelist && enabled {
                             Logger.shared.info("✓ 检测到全屏应用: \(appName)")
                             return true
                         }

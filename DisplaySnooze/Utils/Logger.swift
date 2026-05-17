@@ -7,24 +7,22 @@ class Logger: ObservableObject {
     static let shared = Logger()
 
     private let logger: OSLog
-    private let logLevel: LogLevel
+    private(set) var logLevel: LogLevel
 
     /// 日志启用状态
     @Published var isLoggingEnabled: Bool = true
 
     private init() {
         logger = OSLog(subsystem: "com.displaysnooze.app", category: "DisplaySnooze")
-        logLevel = .info
-        // 从 UserDefaults 读取日志状态
+        let saved = UserDefaults.standard.string(forKey: "logLevel").flatMap(LogLevel.init(rawValue:)) ?? .info
+        logLevel = saved
         isLoggingEnabled = UserDefaults.standard.bool(forKey: "isLoggingEnabled")
-        // 如果从未设置过，默认为 true
         if UserDefaults.standard.object(forKey: "isLoggingEnabled") == nil {
             isLoggingEnabled = true
             UserDefaults.standard.set(true, forKey: "isLoggingEnabled")
         }
     }
 
-    /// 设置日志启用状态
     func setLoggingEnabled(_ enabled: Bool) {
         isLoggingEnabled = enabled
         UserDefaults.standard.set(enabled, forKey: "isLoggingEnabled")
@@ -32,7 +30,9 @@ class Logger: ObservableObject {
     }
 
     func setLogLevel(_ level: LogLevel) {
-        // TODO: 实现动态日志级别设置
+        logLevel = level
+        UserDefaults.standard.set(level.rawValue, forKey: "logLevel")
+        info("日志级别已设置为: \(level.rawValue)")
     }
 
     private func shouldLog(_ level: LogLevel) -> Bool {
@@ -143,8 +143,22 @@ class Logger: ObservableObject {
     }
 
     /// 清理旧日志（保留7天）
-    func cleanOldLogs() {
-        // 改为清理所有日志
-        cleanAllLogs()
+    func cleanOldLogs(retentionDays: Int = 7) {
+        let logsPath = (FileManager.default.homeDirectoryForCurrentUser.path as NSString)
+            .appendingPathComponent("Library/Logs/DisplaySnooze")
+
+        guard let files = try? FileManager.default.contentsOfDirectory(atPath: logsPath) else { return }
+
+        let cutoff = Calendar.current.date(byAdding: .day, value: -retentionDays, to: Date()) ?? Date()
+        let dateFormatter = DateFormatter()
+        dateFormatter.dateFormat = "yyyy-MM-dd"
+
+        for file in files where file.hasSuffix(".log") {
+            let stem = (file as NSString).deletingPathExtension
+            guard let fileDate = dateFormatter.date(from: stem), fileDate < cutoff else { continue }
+            let filePath = (logsPath as NSString).appendingPathComponent(file)
+            try? FileManager.default.removeItem(atPath: filePath)
+            print("已删除旧日志: \(file)")
+        }
     }
 }

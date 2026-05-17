@@ -96,9 +96,12 @@ class ScreenController: ObservableObject {
         Logger.shared.info("开始屏幕状态监控（前置待机: \(configuration.preIdleDuration)s）")
 
         // 每秒检查一次，内部根据状态决定行为
-        updateTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+        // 使用 Timer(timeInterval:) 手动添加到 .common，确保 tracking mode 下也能触发
+        let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
             self?.updateScreenStates()
         }
+        RunLoop.main.add(timer, forMode: .common)
+        updateTimer = timer
     }
 
     /// 重置屏幕的前置待机状态（有输入时调用）
@@ -181,6 +184,9 @@ class ScreenController: ObservableObject {
                 screenStates.append(state)
             }
         }
+
+        // 重新加载用户保存的超时时间，避免重建后丢失设置（修复：设置3分钟却显示5分钟）
+        loadScreenTimeouts()
 
         Logger.shared.info("已重建屏幕状态，当前 \(screenStates.count) 个")
     }
@@ -381,6 +387,11 @@ class ScreenController: ObservableObject {
         let displayID = screenStates[index].displayID
         let screenName = screenStates[index].name
         let screen = NSScreen.screens[index]
+
+        // 若鼠标恰好在该屏幕，隐藏光标
+        if screen.frame.contains(NSEvent.mouseLocation) {
+            hideCursor()
+        }
 
         // 方案1: 尝试使用系统亮度控制
         if let currentBrightness = getDisplayBrightness(displayID) {

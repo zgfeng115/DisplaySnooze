@@ -2,10 +2,6 @@ import SwiftUI
 
 struct MenuBarView: View {
     @StateObject private var viewModel = MenuBarViewModel()
-    @State private var showingSettings = false
-
-    // 保持对设置窗口的引用
-    @State private var settingsWindow: NSWindow?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -36,57 +32,10 @@ struct MenuBarView: View {
         .onAppear {
             viewModel.checkTemporaryAwake()
         }
-        .onChange(of: showingSettings) { _, newValue in
-            if newValue {
-                // 关闭 popover 并打开设置窗口
-                closePopoverAndOpenSettings()
-            }
-        }
     }
 
-    private func closePopoverAndOpenSettings() {
-        // 先关闭 popover
-        if let appDelegate = NSApp.delegate as? AppDelegate {
-            appDelegate.closePopover()
-        }
-
-        // 延迟打开设置窗口
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            self.openSettingsWindow()
-        }
-    }
-
-    private func openSettingsWindow() {
-        // 如果窗口已存在，先关闭
-        settingsWindow?.close()
-
-        // 创建新窗口
-        let contentView = SettingsView()
-        let hostingController = NSHostingController(rootView: contentView)
-
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 700, height: 500),
-            styleMask: [.titled, .closable, .miniaturizable],
-            backing: .buffered,
-            defer: false
-        )
-        window.title = "DisplaySnooze 设置"
-        window.contentViewController = hostingController
-        window.center()
-
-        // 关键：窗口关闭时不释放，我们需要手动管理
-        window.isReleasedWhenClosed = false
-
-        // 保存引用
-        settingsWindow = window
-
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-
-        // 延迟重置标志，允许再次触发
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            showingSettings = false
-        }
+    private func openSettings() {
+        (NSApp.delegate as? AppDelegate)?.openSettingsWindow()
     }
 
     // MARK: - Header
@@ -179,7 +128,7 @@ struct MenuBarView: View {
     private var footer: some View {
         VStack(spacing: 0) {
             Button {
-                showingSettings = true
+                openSettings()
             } label: {
                 HStack {
                     Image(systemName: "gearshape")

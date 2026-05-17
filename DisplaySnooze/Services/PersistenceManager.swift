@@ -22,7 +22,6 @@ class PersistenceManager {
             encoder.dateEncodingStrategy = .iso8601
             let data = try encoder.encode(config)
             userDefaults.set(data, forKey: configKey)
-            userDefaults.synchronize()
             Logger.shared.info("配置已保存")
         } catch {
             Logger.shared.error("保存配置失败: \(error.localizedDescription)")
@@ -67,7 +66,6 @@ class PersistenceManager {
             let encoder = JSONEncoder()
             let data = try encoder.encode(whitelist)
             userDefaults.set(data, forKey: whitelistKey)
-            userDefaults.synchronize()
             Logger.shared.info("媒体白名单已保存，共 \(whitelist.count) 个应用")
         } catch {
             Logger.shared.error("保存媒体白名单失败: \(error.localizedDescription)")

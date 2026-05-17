@@ -57,6 +57,7 @@ class ActivityDetector: ObservableObject {
             return Unmanaged.passUnretained(event)
         }
 
+        // passUnretained 安全：ActivityDetector 是全局单例，生命周期等于 App，不会被提前释放
         let userData = UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
 
         Logger.shared.info("准备创建事件监听器...")
@@ -224,7 +225,11 @@ class ActivityDetector: ObservableObject {
     }
 
     private func handleMouseEvent(location: CGPoint, timestamp: Date) {
-        if let screenId = getScreenId(at: location) {
+        // 使用 NSEvent.mouseLocation（Cocoa 坐标系）替代 CGEvent.location
+        // 避免多屏环境下 CG→Cocoa 坐标转换错误
+        let cocoaLocation = NSEvent.mouseLocation
+
+        if let screenId = getScreenId(at: cocoaLocation) {
             currentMouseScreenId = screenId
             lastActiveScreenId = screenId
 
@@ -260,16 +265,12 @@ class ActivityDetector: ObservableObject {
         }
     }
 
-    private func getScreenId(at point: CGPoint) -> String? {
-        // CGEvent.location 返回的是 Core Graphics 坐标系（原点在左上角）
-        // NSScreen.frame 使用的是 Cocoa 坐标系（原点在左下角）
-        // 需要进行坐标转换：NS Y = 主屏幕高度 - CG Y
-
-        let mainScreenHeight = NSScreen.main?.frame.height ?? 0
-        let nsPoint = NSPoint(x: point.x, y: mainScreenHeight - point.y)
+    private func getScreenId(at point: NSPoint) -> String? {
+        // point 为 NSEvent.mouseLocation，已是 Cocoa 坐标系（原点在左下角，Y 向上）
+        // 直接与 NSScreen.frame 比较
 
         for (screenId, screen) in screenMap {
-            if screen.frame.contains(nsPoint) {
+            if screen.frame.contains(point) {
                 return screenId
             }
         }

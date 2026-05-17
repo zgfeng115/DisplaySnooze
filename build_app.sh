@@ -14,13 +14,15 @@ echo "=== 构建 DisplaySnooze ==="
 echo "正在编译..."
 swift build -c release --disable-sandbox
 
+BIN_PATH="$(swift build -c release --disable-sandbox --show-bin-path 2>/dev/null)"
+
 # 2. 创建 app bundle
 echo "创建 app bundle..."
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_BUNDLE/Contents/MacOS"
 mkdir -p "$APP_BUNDLE/Contents/Resources"
 
-cp .build/arm64-apple-macosx/release/${APP_NAME} "$APP_BUNDLE/Contents/MacOS/"
+cp "${BIN_PATH}/${APP_NAME}" "$APP_BUNDLE/Contents/MacOS/"
 chmod +x "$APP_BUNDLE/Contents/MacOS/${APP_NAME}"
 
 sed -e 's/$(EXECUTABLE_NAME)/DisplaySnooze/g' \

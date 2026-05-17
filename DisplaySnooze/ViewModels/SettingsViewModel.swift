@@ -78,6 +78,11 @@ class SettingsViewModel: ObservableObject {
         persistence.saveScreenTimeouts(screenTimeouts)
     }
 
+    func toggleScreenEnabled(_ screenId: String) {
+        let currentState = screenController.screenStates.first(where: { $0.id == screenId })?.isEnabled ?? true
+        screenController.setScreenEnabled(screenId, enabled: !currentState)
+    }
+
     // MARK: - Media Whitelist
 
     func toggleMediaApp(_ app: MediaApp) {
@@ -132,7 +137,6 @@ class SettingsViewModel: ObservableObject {
     // MARK: - Export/Import
 
     func exportConfiguration() -> URL? {
-        var resultURL: URL?
         do {
             let encoder = JSONEncoder()
             encoder.outputFormatting = .prettyPrinted
@@ -145,26 +149,21 @@ class SettingsViewModel: ObservableObject {
 
             let data = try encoder.encode(exportData)
 
-            // 确保在主线程运行 NSSavePanel
-            DispatchQueue.main.async {
-                let savePanel = NSSavePanel()
-                savePanel.allowedContentTypes = [.json]
-                savePanel.nameFieldStringValue = "DisplaySnooze_Configuration_\(Date().timeIntervalSince1970).json"
+            let savePanel = NSSavePanel()
+            savePanel.allowedContentTypes = [.json]
+            savePanel.nameFieldStringValue = "DisplaySnooze_Configuration_\(Date().timeIntervalSince1970).json"
 
-                if savePanel.runModal() == .OK, let url = savePanel.url {
-                    do {
-                        try data.write(to: url)
-                        Logger.shared.info("配置已导出到: \(url.path)")
-                        resultURL = url
-                    } catch {
-                        Logger.shared.error("写入配置文件失败: \(error.localizedDescription)")
-                    }
-                }
+            guard savePanel.runModal() == .OK, let url = savePanel.url else {
+                return nil
             }
+
+            try data.write(to: url)
+            Logger.shared.info("配置已导出到: \(url.path)")
+            return url
         } catch {
             Logger.shared.error("导出配置失败: \(error.localizedDescription)")
+            return nil
         }
-        return resultURL
     }
 
     func importConfiguration(from url: URL) -> Bool {
@@ -186,25 +185,6 @@ class SettingsViewModel: ObservableObject {
             Logger.shared.error("导入配置失败: \(error.localizedDescription)")
             return false
         }
-    }
-
-    func importConfigurationFromFile() -> Bool {
-        var success = false
-        let semaphore = DispatchSemaphore(value: 0)
-
-        DispatchQueue.main.async {
-            let panel = NSOpenPanel()
-            panel.allowedContentTypes = [.json]
-            panel.allowsMultipleSelection = false
-
-            if panel.runModal() == .OK, let url = panel.url {
-                success = self.importConfiguration(from: url)
-            }
-            semaphore.signal()
-        }
-
-        semaphore.wait()
-        return success
     }
 
     // MARK: - Types
